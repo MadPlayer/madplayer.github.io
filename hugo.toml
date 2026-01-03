@@ -1,0 +1,75 @@
+baseurl = "https://madplayer.github.io"
+title = "평화로운 호두"
+theme = "ghostwriter"
+languageCode = "en-us"
+copyright = "ChangHui Kim"
+pygmentsUseClasses = true
+pygmentsCodefences = true
+
+[markup.highlight]
+codeFences = true
+guessSyntax = false
+hl_Lines = ""
+lineNoStart = 1
+lineNos = false
+lineNumbersInTable = true
+noClasses = true
+tabWidth = 2
+
+[privacy.disqus]
+disable = true
+
+[privacy.googleAnalytics]
+anonymizeIP = true
+respectDoNotTrack = true
+useSessionStorage = false
+
+[author]
+name = "ChangHui Kim"
+profile = "sdaf"
+
+[taxonomies]
+tag = "tags"
+
+[params]
+mainSections = [ "posts" ]
+intro = true
+headline = "My headline"
+description = "My description"
+github = "https://github.com/MadPlayer"
+email = "kch9001@gmail.com"
+opengraph = true
+shareTwitter = true
+rss = true
+shareFacebook = true
+shareLinkedIn = false
+dateFormat = "Mon, Jan 2, 2006"
+exponeaJsUrl = ""
+exponeaTarget = ""
+exponeaToken = ""
+exponeaTrackVisits = false
+readingTime = true
+readingTimeText = "Estimated reading time:"
+fathomUrl = ""
+fathomSiteId = ""
+
+# [params.plausibleAnalytics]
+# domain = ""
+# serverURL = ""
+
+[params.author]
+name = "ChangHui Kim"
+profile = "sdaf"
+
+[permalinks]
+post = "/:year/:month/:day/:contentbasename/"
+
+[[menu.main]]
+name = "Blog"
+url = "/"
+weight = 1
+
+[[menu.main]]
+name = "Posts"
+url = "/posts/"
+weight = 2
