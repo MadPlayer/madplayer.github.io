@@ -1,0 +1,481 @@
+#+HUGO_BASE_DIR: ../
+#+TITLE: Network Simulator 3 사용법
+#+AUTHOR: ChangHui Kim
+#+HUGO_AUTO_SET_LASTMOD: t
+
+
+* Network Simulator 3                        :@Network:CPP:Network:Simulator:
+:PROPERTIES:
+:EXPORT_FILE_NAME: _index
+:EXPORT_HUGO_BUNDLE: NS3
+:END:
+
+무엇이든 새로운 것을 개발하고 나면 요구사항을 만족하는지 확인하는 것이 필요하다.
+개발한 것의 성질에 따라서 논리적 증명을 통해 확인할 수도 있다.
+논리적으로 증명해야할 경우의 수가 많다면 적절히 설계된 실험이 증명을 대체하기도 한다.
+
+새로 설계한 네트워크 프로토콜도 사용의 경우의 수가 많아 논리적으로 동작을 증명하기보다 실험을 통한 방법이 선호된다.
+네트워크 프로토콜을 실험하기 위해서는 다수의 endpoint들, 즉 다수의 컴퓨터들이 개발한 네트워크 프로토콜을 탑재하여 통신해야한다.
+실험의 목적에 따라 많게는 수십대의 컴퓨터를 사용해야하고 이들을 일일히 제어하는 것은 쉽지않은 일이다.
+하드웨어 실험의 대안으로 Network Simulator 3를 사용하는 것을 고려할 수 있다.
+
+* Network Simulator 3 소개                   :@Network:Network:Simulator:CPP:
+:PROPERTIES:
+:EXPORT_FILE_NAME: Network_Simulator3_소개
+:EXPORT_DATE: 2023-03-03
+:EXPORT_HUGO_BUNDLE: NS3
+:END:
+
+Network Simulator 3를 사용하기 전에 알아야할 정보를 나열했다.
+- Network Simulator 3는 C++로 작성되었으며 실험을 위한 스크립트나 프로토콜도 C++로 작성해야한다.
+- 스크립트를 Python을 이용해 작성할 수도 있다.
+- 시뮬레이션은 Single Core로 동작하며 상당한 시간이 소요된다.
+- OS7 레벨의 Transport layer 아래의 프로토콜도 실험할 수 있다. (wifi, 5G와 같은 경우도)
+- Transport Layer 프로토콜은 UDP, TCP만 지원한다. (기본제공)
+- 다양한 TCP 혼잡제어가 구현되어 있다.
+
+** Network Simulator 3 설치 및 환경설정
+NS3의 주요 개발환경은 MAC이나 Linux라고 한다.
+그러니 쉬운 설치를 위해 Windows는 피하자.
+설사 Windows에서 설치하더라도 MinGW등을 이용할 가능성이 농후하다.
+본 문서는 Ubuntu 22.04 lts에서 진행되었다.  
+**2023-03-24 현재 DCE는 지원하는 시스템콜이 너무 없어서 못써먹겠다...**
+
+** NS3 소스 얻기
+[[https://github.com/nsnam/ns-3-dev-git][https://github.com/nsnam/ns-3-dev-git]]
+
+#+BEGIN_SRC bash
+  # 코드 다운로드
+  git clone https://github.com/nsnam/ns-3-dev-git
+  cd ns-3-dev-git
+
+  # 원하는 버전으로 이동 (Github의 Release를 참고하라)
+  git checkout -l ns-3.37
+
+  # 원하는 버전에서 내가 개발을 시작할 branch 생성
+  git branch my-protocol HEAD
+  git switch my-protocol
+#+END_SRC
+
+위의 명령에서는 3.37 버전으로 checkout 했지만 자신이 원하는 버전으로 하면된다.
+이제 부터는 NS3를 빌드하고 예제 스크립트들을 실행할 것이다.
+이전 버전의 NS3는 waf라는 빌드도구를 이용했지만 NS3 3.37은 ns3라는 별도의 python script를 이용하게 변경되었다.
+waf를 사용하는 빌드의 경우, 여기에서 특별히 다루지 않고 Direct Code Execution 부분에서 다룰것이다.
+
+** NS3 Build
+ns-3-dev 폴더 안에 구성은 아래와 같다.
+#+BEGIN_SRC bash
+  (base) madplayer@madplayer-desktop:~/Public/test/ns-3-dev-git (my-protocol) 
+  -> ls
+  AUTHORS        CMakeLists.txt   examples   RELEASE_NOTES.md  utils
+  bindings       contrib          LICENSE    scratch           utils.py
+  build-support  CONTRIBUTING.md  ns3        src               VERSION
+  CHANGES.md     doc              README.md  test.py
+#+END_SRC
+
+- =ns3= 는 빌드, 스크립트 실행을 하기위한 Python Script이다.
+- =scratch= 폴더는 프로토콜을 개발하고 실험 스크립트를 작성하는데 사용된다.
+- =doc= 폴더는 다양한 설명문서들이 있다.
+
+=ns3= 를 이용해 Configuration을 해준다.
+
+#+BEGIN_SRC bash
+  # 프로토콜 개발시 Optimization Level은 명시하지 않는 것이 좋다.
+  # Optimization으로 빌드시 시뮬레이션 프린트문이 뜨지 않기 때문이다.
+  ./ns3 configure --enable-examples --enable-tests -d optimize
+#+END_SRC
+
+위 명령을 실행하면 다음과 같은 출력이 나와야한다.
+
+#+BEGIN_SRC text
+  -- ---- Summary of optional ns-3 features:
+  Build profile                 : default
+  Build directory               : /home/madplayer/Public/test/ns-3-dev-git/build
+  Build version embedding       : OFF (not requested)
+  BRITE Integration             : OFF (missing dependency)
+  DES Metrics event collection  : OFF (not requested)
+  DPDK NetDevice                : OFF (not requested)
+  Emulation FdNetDevice         : ON
+  Examples                      : ON
+  File descriptor NetDevice     : ON
+  GNU Scientific Library (GSL)  : ON
+  GtkConfigStore                : ON
+  LibXml2 support               : ON
+  MPI Support                   : OFF (not requested)
+  ns-3 Click Integration        : OFF (missing dependency)
+  ns-3 OpenFlow Integration     : OFF (missing dependency)
+  Netmap emulation FdNetDevice  : OFF (missing dependency)
+  PyViz visualizer              : OFF (missing dependency)
+  Python Bindings               : OFF (not requested)
+  SQLite support                : ON
+  Tap Bridge                    : ON
+  Tap FdNetDevice               : ON
+  Tests                         : ON
+#+END_SRC
+
+
+=ns3= 는 cmake의 wrapper이기 때문에 configure 해결법도 동일하다.
+즉, 필요한 라이브러리들은 apt를 이용해 설치하면서 진행하면 된다.
+
+마지막으로 =./ns3 build= 을 실행하면 빌드가 시작된다.
+
+** Documentation Build (Optional)
+NS3의 =doc= 폴더에 들어가면 다음과 같이 구성되어 있다.
+#+BEGIN_SRC text
+  (base) madplayer@madplayer-desktop:~/Public/test/ns-3-dev-git/doc (my-protocol) 
+  -> ls
+  build.txt      contributing.txt            main.h  modules          ns3_html_theme
+  codingstd.txt  doxygen.conf                manual  namespace-2.dia  release_steps.txt
+  contributing   doxygen.warnings.report.sh  models  namespace-2.png  tutorial
+#+END_SRC
+
+manual, tutorial, models을 html로 빌드하기 위해서는
+
+#+BEGIN_SRC bash
+  sudo apt install sphinx packagekit-gtk3-module libcanberra-gtk-module
+
+  cd manual
+  # 혹은
+  cd tutorial
+  # 혹은
+  cd models
+
+  make html
+#+END_SRC
+
+본 진행환경은 Ubuntu 22.03 이므로 ImageMagic이 설치되어있다고 가정한다.
+만약 Security Policy =PS= 관련 문제가 발생하면 ImageMagic 문제로써 보안 설정을 수정한다.
+
+#+BEGIN_SRC bash
+  sudo vi /etc/ImageMagick-6/policy.xml
+#+END_SRC
+
+이 파일을 열면 가장 아래에
+
+#+BEGIN_SRC xml
+  <!-- disable ghostscript format types -->
+  <policy domain="coder" rights="none" pattern="PS"  />
+  <policy domain="coder" rights="none" pattern="PS2" />
+  <policy domain="coder" rights="none" pattern="PS3" />
+  <policy domain="coder" rights="none" pattern="EPS" />
+  <policy domain="coder" rights="none" pattern="PDF" />
+  <policy domain="coder" rights="none" pattern="XPS" />
+  </policymap>
+#+END_SRC
+
+이전 ghostscript의 버그로 인해 막아놓은 옵션들이 있다.
+이들중 "PS" 항목만 주석처리하면 된다.
+
+빌드가 끝나면 build/html 폴더가 생성된다.
+이를 보기위해서는 해당 html 폴더안에서 간단한 http 서버를 실행하면된다.
+다양한 http 서버가 있지만 =ns3= 를 실행시키기 위해서는 Python3가 요구되므로 Python3를 이용하겠다.
+
+#+BEGIN_SRC bash
+  # build/html 폴더 내에서
+  python3 -m http.server 12345
+#+END_SRC
+
+이제 webbrowser로 localhost:12345로 접속하면 문서를 볼 수 있다.
+http 말고 latex등 다른 옵션도 있지만 여기서 빌드하지는 않겠다.
+
+** NS3 Example 실행
+이제 빌드가 완료되었으니 간단한 스크립트들을 돌려보자.  
+NS3를 빌드한 폴더에서 다음을 실행해보자
+
+#+BEGIN_SRC bash
+  ./ns3 run scratch/scratch-simulator.cc
+
+  # 실행결과는 다음과 같이 나와야...
+  Scratch Simulator
+#+END_SRC
+
+기존에 제공되는 예제도 살펴보자
+
+#+BEGIN_SRC bash
+  ./ns3 run examples/tcp/tcp-bbr-example.cc
+#+END_SRC
+
+위 예제는 TCP의 BBR Congestion Control을 실험하는 스크립트이다.
+실행 후에는 =bbr-results= 라는 폴더에 다양한 시뮬레이션 결과들이 저장되어 있는것을 확인할 수 있다.
+
+** NS3로 실험 개발
+이제 자신의 프로토콜을 NS3에 어떻게 개발하는지를 간단하게 설명하겠다.
+자신이 개발한 프로토콜을 NS3에 Contribute할 것이 아니라면 모든 코드는 =scratch= 폴더 안에서 이루어진다.
+그러므로 코드관리를 NS3의 git tree를 이용해도 되고 scratch 안에 자신만의 git tree를 생성해도 된다.
+매우 친절하게도 이미 =scratch= 폴더 안에 =subdir= 라는 별도의 예제 프로젝트가 생성되어 있다.  
+이를 실행해보자.
+
+#+BEGIN_SRC bash
+  ./ns3 run scratch/subdir/scratch-subdir.cc
+
+  #출력은
+  Scratch Subdir
+#+END_SRC
+
+즉 자신만의 폴더를 생성한 후 스크립트를 작성하면되는 것이다.
+
+** 맺음
+이후 포스트에서 NS3를 이용해 스크립트 작성하는 법을 간단히 설명하려고 한다.
+대부분 문서나 넷상에서 검색하면 알수있는 정보들이 많이 있으므로 자세하게 포스팅하지는 않을것 같다.
+
+
+
+# :@Network:Network:Simulator:CPP:
+
+* Network Simulator 3 사용법             :@Network:Network:Simulator:CPP:CPP:
+:PROPERTIES:
+:EXPORT_FILE_NAME: Network_Simulator_3_사용법
+:EXPORT_DATE: 2023-03-07
+:EXPORT_HUGO_BUNDLE: NS3
+:END:
+
+** 스크립트 작성
+=example= 폴더안에 가장 간단한 예제인 =udp-echo.cc= 를 살펴보자
+=udp-echo.cc= 는 =example/udp= 폴더에 위치하고 있다.
+
+사실 주어진 예제들만 잘 살펴봐도 많은 것을 알 수 있는데 =udp-echo.cc= 는 서버 & 클라이언트 간에 udp로 
+메시지를 주고받는 간단한 시뮬레이션이다.
+
+
+NS3의 스크립트는 다음의 단계로 작성한다.
+1. [네트워크 시뮬레이션 설계](#네트워크-시뮬레이션-설계) 
+2. [엔드 포인트 할당](#엔드-포인트-할당)
+3. [네트워크 하드웨어 설정](#네트워크-하드웨어-설정)
+4. [IP 할당](#ip-할당)
+5. [각 엔드 포인트에 응용 할당](#각-엔드-포인트에-응용-할당)
+6. [테스트 통계 측정 설정](#테스트-통계-측정-설정)
+7. [시뮬레이터 시작](#시뮬레이터-시작)
+
+** 네트워크 시뮬레이션 설계
+시뮬레이션 스크립트를 작성하기 전에 시나리오, 네트워크 구성을 미리 구상하는 것이 필요하다.
+=udp-echo.cc= 를 보면 각 항목을 다음과 같이 분석할 수 있다.
+
+시나리오는 UDP를 이용해 Echo Server를 Client가 사용하는 것이다.
+Echo Server는 그 이름에서 알 수 있듯이 Client가 보넨 메시지와 동일한 메시지를 다시 Client에게 전송한다.
+
+#+BEGIN_SRC C+=
+// Network topology
+//
+//       n0    n1   n2   n3
+//       |     |    |    |
+//       =================
+//              LAN
+//
+// - UDP flows from n0 to n1 and back
+// - DropTail queues
+// - Tracing of queues and packet receptions to file "udp-echo.tr"
+#+END_SRC
+
+설명을 읽어보면 n0 (Client)가 n1 (Echo Server)에게 메시지를 전송하고 다시 n1이 n0에게 동일한 메시지를 돌려주는 시나리오이다.
+아스키 아트를 보면 LAN에 n2, n3도 연결되어 있는데 왜 있는지는 모르겠다.
+
+위의 시나리오를 구현하기 위해서 필요한 헤더들은 다음과 같다.
+#+BEGIN_SRC C++
+#include "ns3/applications-module.h" // 노드에 Application 설치 위한것
+#include "ns3/core-module.h"         // 어떤 스크립트든 포함해야하는것
+#include "ns3/csma-module.h"         // 유선 하드웨어를 위한 것
+#include "ns3/internet-module.h"     // IP Address 설정을 위한 것
+#+END_SRC
+
+main 함수 이전에 몇줄이 더 있는데 살펴보면
+#+BEGIN_SRC C++
+#include <fstream>
+
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("UdpEchoExample");
+#+END_SRC
+
+=fstream= 은 C++의 표준 라이브러리의 일부로 데이터를 파일로 출력하기 위한 것이다.
+=NS_LOG_COMPONENT_DEFINE= 는 현재 파일을 Logging 즉, 시뮬레이션 동안 화면에 메시지를 출력할때 등록하는 메크로이다.
+시뮬레이션 중에 로그가 출력되면 "UdpEchoExample"이라는 이름과 함께 출력되어 어느 파일의 메시지인지 구분할 수 있다.
+
+** 엔드 포인트 할당
+#+BEGIN_SRC C++
+  //
+  // Explicitly create the nodes required by the topology (shown above).
+  //
+  NS_LOG_INFO("Create nodes.");
+  NodeContainer n;
+  n.Create(4);
+#+END_SRC
+
+아주 친절하게도 노드를 생성한다고 적어놓았다.
+이렇게 생성된 노드는 시뮬레이션에서 엔드포인트 역할을 한다.
+
+위의 코드는 사실 조금 보기 불편한데, =NodeContainer= 를 초기화하면서 노드를 생성할 수 있기 때문이다.
+다음과 같이 수정하여 사용할 수 있다.
+
+#+BEGIN_SRC C++
+  NodeContainer n(4);
+#+END_SRC
+
+이제 노드들에 TCP/UDP/IP 기능을 부여한다.
+#+BEGIN_SRC C++
+  InternetStackHelper internet;
+  internet.Install(n);
+#+END_SRC
+
+** 네트워크 하드웨어 설정
+UDP Echo 예제에서 CSMA로 유선랜을 설정해줄것이다.
+CSMA는 유선이랑 상관없는데? 이럴수도 있는데 그렇게 못미더우면 
+[[https://www.nsnam.org/docs/release/3.10/manual/html/csma.html][https://www.nsnam.org/docs/release/3.10/manual/html/csma.html]]
+
+여기에 들어가보면 된다. (공식문서에서 CSMA 클레스로 유선 채널 설정한다고 나와있다.)
+
+#+BEGIN_SRC C++
+  NS_LOG_INFO("Create channels.");
+  //
+  // Explicitly create the channels required by the topology (shown above).
+  //
+  CsmaHelper csma;
+  csma.SetChannelAttribute("DataRate", DataRateValue(DataRate(5000000)));
+  csma.SetChannelAttribute("Delay", TimeValue(MilliSeconds(2)));
+  csma.SetDeviceAttribute("Mtu", UintegerValue(1400));
+  NetDeviceContainer d = csma.Install(n);
+#+END_SRC
+
+하드웨어를 설정하기 위해서도 Helper를 제공한다.
+NS3는 일반적인 C++ 객체를 초기화하는 것과 다른 방식을 요구한다.
+=SetChannelAttribute= 라는 메소드를 이용해 LAN을 설정한다.
+
+
+이는 단순히 맴버변수를 변경하는 것보다 Log 출력이나 정보 Tracing시 풍부한 정보를 제공할 수 있기 때문으로 생각된다.
+NS3의 클래스가 어떤 Attribute를 가지고 어떻게 설정하는지는 NS3 문서를 찾아보면 자세히 설명되어 있다.
+또 눈여겨볼 지점은 NS3는 암시적 타입변환(Implicit Casting)을 경계하는 것이다.
+모든 값을 명시적으로 캐스팅해줘야하므로 =DataRateValue(DataRate(5000000))= 과 같은 표현이 자주 등장한다.
+사실 대부분 명시적 캐스팅이 코드를 읽기도 좋고 오류를 줄일 수 있는 방법임은 자명하다.
+
+
+역시나 마지막으로 설정이 완료된 =CsmaHelper= 를 이용해 노드들에 설치해준다.
+이전과 다른점은 설치 후 Network Device Container 즉, Network Device들을 리턴한다는 것이다.
+이후 Network Device들에 IP를 할당하게 된다.
+노드가 두개 이상의 Network Device를 가진 경우에 IP 할당에 모호함을 방지한다.
+
+** IP 할당
+#+BEGIN_SRC C++
+  //
+  // We've got the "hardware" in place.  Now we need to add IP addresses.
+  //
+  NS_LOG_INFO("Assign IP Addresses.");
+  if (useV6 == false)
+    {
+      Ipv4AddressHelper ipv4;
+      ipv4.SetBase("10.1.1.0", "255.255.255.0");
+      Ipv4InterfaceContainer i = ipv4.Assign(d);
+      serverAddress = Address(i.GetAddress(1));
+    }
+   else
+     {
+       Ipv6AddressHelper ipv6;
+       ipv6.SetBase("2001:0000:f00d:cafe::", Ipv6Prefix(64));
+       Ipv6InterfaceContainer i6 = ipv6.Assign(d);
+       serverAddress = Address(i6.GetAddress(1, 1));
+     }
+#+END_SRC
+
+코드를 읽어보면 알 수 있듯이 IPv6와 IPv4를 설정하는 방법이 구현되어 있다.
+Internet을 노드에 설치한 후 얻은 디바이스들에 IP를 할당하는 것이므로
+=Ipv4AddressHelper= 의 Install 메소드에 네트워크 디바이스들을 넘겨준다.
+
+
+할당된 IP는 다시 =Ipv4InterfaceContainer= 를 이용해 특정 노드의 IP를 얻을 수 있다. 
+여기서 서버(1번 노드)의 IP를 얻은 이유는 echo 클라이언트가 서버에 UDP packet을 전송해야하기 때문이다.
+
+** 각 엔드 포인트에 응용 할당
+드디어 노드들에 응용프로그램을 할당한다.  
+우선 Echo 서버부터 설정해보자.
+
+
+Echo 서버 - 클라이언트는 NS3가 제공하는 기본응용프로그램이다.
+그러므로 여기는 이미 잘 작성된 =UdpEchoServerHelper= 를 이용해 노드에 Echo 서버를 설치할 수 있다.
+port는 9번으로 설정했고 생성한 노드들 중 두번째 노드에 설치했다.
+두번째 노드 즉 1번 노드는 생성한 네개의 노드들 중 서버로 사용하기 위해 계획된 것으로 스크립트
+구상부분에서부터 계획된 것이다.
+
+
+NS3의 응용 설치 Helper가 응용을 노드 혹은 노드들에 설치한 후에는 설치한 응용들을
+=ApplicationContainer= 로 반환한다.
+=ApplicationContainer= 를 이용해 시뮬레이션 시간으로 언제 시작하고 종료할지 설정해준다.
+
+#+BEGIN_SRC C++
+  NS_LOG_INFO("Create Applications.");
+  //
+  // Create a UdpEchoServer application on node one.
+  //
+  uint16_t port = 9; // well-known echo port number
+  UdpEchoServerHelper server(port);
+  ApplicationContainer apps = server.Install(n.Get(1));
+  apps.Start(Seconds(1.0));
+  apps.Stop(Seconds(10.0));
+#+END_SRC
+
+Echo 클라이언트 설치도 동일하게 진행된다.
+응용 설치 Helper를 생성할때 서버의 IP와 포트번호를 인자로 전달하는 것을 확인할 수 있다.
+클라이언트가 서버에게 메시지를 전송하는 간격, packet 용량, packet 갯수 등을 설정한다.
+시나리오에 맞게 첫번째 노드인 0번 노드에 응용을 설치하고 응용이 시뮬레이션 상에 언제 시작하고 종료할지를
+지정해준다. 서버 시작시간이 1초이고 클라이언서 시작시간이 2초이므로 시뮬레이션 중에 서버가 초기화되지 않아 발생하는 오류를 방지한다.
+
+#+BEGIN_SRC C++
+  //
+  // Create a UdpEchoClient application to send UDP datagrams from node zero to
+  // node one.
+  //
+  uint32_t packetSize = 1024;
+  uint32_t maxPacketCount = 1;
+  Time interPacketInterval = Seconds(1.);
+  UdpEchoClientHelper client(serverAddress, port);
+  client.SetAttribute("MaxPackets", UintegerValue(maxPacketCount));
+  client.SetAttribute("Interval", TimeValue(interPacketInterval));
+  client.SetAttribute("PacketSize", UintegerValue(packetSize));
+  apps = client.Install(n.Get(0));
+  apps.Start(Seconds(2.0));
+  apps.Stop(Seconds(10.0));
+#+END_SRC
+
+메크로로 제외된 부분은 이후에 pcap 파일등을 분석할시 packet의 내용을 원하는 값으로 채우는 부분으로
+필수적인 것은 아니다.
+
+#+BEGIN_SRC C++
+  #if 0
+  //
+  // Users may find it convenient to initialize echo packets with actual data;
+  // the below lines suggest how to do this
+  //
+    client.SetFill (apps.Get (0), "Hello World");
+
+    client.SetFill (apps.Get (0), 0xa5, 1024);
+
+    uint8_t fill[] = { 0, 1, 2, 3, 4, 5, 6};
+    client.SetFill (apps.Get (0), fill, sizeof(fill), 1024);
+  #endif
+#+END_SRC
+
+** 테스트 통계 측정 설정
+NS3는 다양한 방법으로 네트워크 통계를 작성할 수 있게 도와준다.
+직접 본인이 원하는 통계를 작성하기 위해 probe 코드를 삽입한 후 NS3가 제공하는 gnuplot tool을 사용할 
+수도 있지만, 본 예제에서는 NS3가 제공하는 방법을 사용하고 있다.
+
+#+BEGIN_SRC C++
+  AsciiTraceHelper ascii;
+  csma.EnableAsciiAll(ascii.CreateFileStream("udp-echo.tr"));
+  csma.EnablePcapAll("udp-echo", false);
+#+END_SRC
+
+보다시피 csma 즉 하드웨어 객체는 자신을 통해 전송되는 packet을 기록하는 기능을 가지고 있다.
+위 두줄은 Pcap 파일과 text 파일에 정보를 저장할 것이다.
+
+** 시뮬레이터 시작
+드디어 시뮬레이터를 시작한다.
+#+BEGIN_SRC C++
+  //
+  // Now, do the actual simulation.
+  //
+  NS_LOG_INFO("Run Simulation.");
+  Simulator::Run();
+  Simulator::Destroy();
+  NS_LOG_INFO("Done.");
+#+END_SRC
+
+시뮬레이터가 종료된 후 생성된 Pcap 파일은 wireshark로 읽으면 시뮬레이션을 이해하는데 도움이 될 것이다.
+
