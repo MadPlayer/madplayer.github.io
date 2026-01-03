@@ -1,5 +1,5 @@
 baseurl = "https://madplayer.github.io"
-title = "평화로운 호두"
+title = "멸종위기 임베디드 새싹"
 theme = "ghostwriter"
 languageCode = "en-us"
 copyright = "ChangHui Kim"
@@ -26,7 +26,7 @@ useSessionStorage = false
 
 [author]
 name = "ChangHui Kim"
-profile = "sdaf"
+profile = "https://github.com/MadPlayer"
 
 [taxonomies]
 tag = "tags"
@@ -34,8 +34,8 @@ tag = "tags"
 [params]
 mainSections = [ "posts" ]
 intro = true
-headline = "My headline"
-description = "My description"
+headline = "최근의 삽질"
+description = "지금의 삽질이 인류 발전의 밑거름"
 github = "https://github.com/MadPlayer"
 email = "kch9001@gmail.com"
 opengraph = true
@@ -53,13 +53,9 @@ readingTimeText = "Estimated reading time:"
 fathomUrl = ""
 fathomSiteId = ""
 
-# [params.plausibleAnalytics]
-# domain = ""
-# serverURL = ""
-
 [params.author]
 name = "ChangHui Kim"
-profile = "sdaf"
+profile = ""
 
 [permalinks]
 post = "/:year/:month/:day/:contentbasename/"
@@ -73,3 +69,7 @@ weight = 1
 name = "Posts"
 url = "/posts/"
 weight = 2
+
+[caches]
+[caches.images]
+dir = ':cacheDir/images'

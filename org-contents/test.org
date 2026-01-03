@@ -3,28 +3,11 @@
 #+AUTHOR: ChangHui Kim
 #+HUGO_AUTO_SET_LASTMOD: t
 
-* COMMENT this another page!
+* my first hugo post                                                   :test:
 :PROPERTIES:
-:EXPORT_FILE_NAME: index
-:EXPORT_HUGO_BUNDLE: helloworld
-:END:
-hello this is HUGO!
-
-* Next Child
-:PROPERTIES:
-:EXPORT_FILE_NAME: helloworld
-:EXPORT_DATE: 2026-01-02
-:EXPORT_HUGO_CUSTOM_FROMT_MATTER:
-:END:
-
-(format-time-string "%FT%T%z")
-next to helloworld/index
-
-* template post                                                        :test:
-:PROPERTIES:
-:EXPORT_FILE_NAME: template post
+:EXPORT_FILE_NAME: template_post
 :EXPORT_DATE: 2026-01-02T16:58:32+0900
 :EXPORT_HUGO_CUSTOM_FROMT_MATTER:
 :END:
-hello
 
+hello I'm currently moving to hugo!
